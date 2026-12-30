@@ -237,6 +237,14 @@ body{font-family:'Poppins',Segoe UI,Arial,sans-serif;background:var(--bg);color:
 #ed .nm{width:300px}
 #ed button{padding:5px 10px;cursor:pointer}
 #stage [contenteditable]{outline:2px dashed #f5a623;cursor:text}
+.g2:not(.tcm) .donut{width:170px;height:170px}
+.g2:not(.tcm) .donut .in{inset:13px}
+.g2:not(.tcm) .donut .in .b{font-size:16px;line-height:1.15}
+.g2:not(.tcm) .donut .in .c{font-size:29px}
+.g2:not(.tcm) .ovr .t{font-size:16px;white-space:nowrap}
+.g2.tcm .donut .in{inset:12px}
+.g2.tcm .donut .in .b{font-size:11.5px}
+.g2.tcm .donut .in .c{font-size:20px}
 </style>
 </head>
 <body>
@@ -345,12 +353,13 @@ function calc(d){
   const phys = d.rows.reduce((s,r)=>s+r[1],0);          // =SUM(C4:C24)
   const frs  = d.rows.reduce((s,r)=>s+r[2],0);          // =SUM(D4:D24)
   const mp = (d.manpower===null||isNaN(d.manpower))? frs : d.manpower;                                 // =SUM(E4:E24)
-  const total= d.oTotal ?? (mp+d.gry+(d.addOn?d.additional:0));                         // =SUM(C30:D30)
-  const isG=(document.getElementById('layIn')||{}).value!=='A';   // Gyratory layout: abstract data use nahi hota
-  const shown = isG? phys : (d.oPhys ?? phys);
-  const pct  = shown? (isG? frs : total)/shown*100 : 0;            // Mallampahadi: =E30/C25*100 | Gyratory: FRS/Physical
-  const man = isG? phys : (d.oPhys ?? phys);
-  const gap = (!isG && d.oGap!=null)? d.oGap : man-(isG? frs : total);
+  const isG=(document.getElementById('layIn')||{}).value!=='A';
+  const L=isG?'B_':'A_';
+  const total= d[L+'oTotal'] ?? (mp+d.gry+(d.addOn?d.additional:0));
+  const face = isG? (d[L+'oTotal'] ?? frs) : total;
+  const man  = d[L+'oPhys'] ?? phys;
+  const gap  = d[L+'oGap'] ?? man-face;
+  const pct  = man? face/man*100 : 0;
   const autoPct = pct;
   const mv = (document.getElementById('pctIn')||{}).value;
   const manual = (mv!==undefined && mv!=='' && !isNaN(parseFloat(mv))) ? Math.max(0,Math.min(100,parseFloat(mv))) : null;
@@ -362,7 +371,7 @@ function calc(d){
     rows.sort((x,y)=>(y.pc-x.pc)||(y.p-x.p)||(x.i-y.i));   // 100% upar, kam % niche (barabar % me zyada manual day pehle)
   const b={a:0,b:0,c:0,d:0};
   rows.forEach(r=>{ const x=+r.pc.toFixed(2); if(x>=100)b.a++; else if(x>=90)b.b++; else if(x>=50)b.c++; else b.d++; });
-  return {rows,phys:man,frs,gap,total,pct:pctFinal,pctTxt:manualTxt,autoPct,manual,addOn:!!d.addOn,mp,manpower:isG?frs:total,gry:isG?0:d.gry,additional:isG?0:d.additional,b};
+  return {rows,phys:man,frs,gap,total,pct:pctFinal,pctTxt:manualTxt,autoPct,manual,addOn:!!d.addOn,mp,manpower:face,gry:isG?0:d.gry,additional:isG?0:d.additional,b};
 }
 
 /* ===================== RENDER ===================== */
@@ -499,7 +508,7 @@ function renderB(tc){
   const title=document.getElementById('titleIn').value, site=document.getElementById('siteIn').value;
   const date=fmtDate(document.getElementById('dateIn').value);
   const mx=Math.max(1,c.b.a,c.b.b,c.b.c,c.b.d);
-  const axisMax=Math.max(4,Math.ceil(mx/4)*4);
+  const axisMax=Math.max(4,Math.ceil(mx*1.25/4)*4);
   const ticks=[0,1,2,3,4].map(i=>Math.round(axisMax*i/4));
   const bars=[[c.b.a,'100%','#1fa43a'],[c.b.b,'90-99%','#3dbb50'],[c.b.c,'50-89%','#3dbb50'],[c.b.d,'&lt;50%','#e3342f']];
   const deg=Math.min(360,c.pct/100*360);
@@ -584,19 +593,20 @@ function applyText(){
 }
 function drawEd(){
   const n=(k,l)=>`<label>${l} <input type="number" data-k="${k}" value="${DATA[k]??''}"></label>`;
-  const o=(k,l)=>`<label>${l} <input type="number" data-k="${k}" value="${DATA[k]??''}"></label>`;
+  const G=document.getElementById('layIn').value!=='A', L=G?'B_':'A_';
+  const o=(k,l)=>`<label>${l} <input type="number" data-k="${L+k}" value="${DATA[L+k]??''}"></label>`;
   document.getElementById('ed').innerHTML=
-    `<div class="er"><b>Dashboard totals (Mallampahadi) – khali chhodo to auto</b></div>
+    `<div class="er"><b>Dashboard totals (${G?'Gyratory':'Mallampahadi'}) – khali chhodo to auto</b></div>
     <div class="er">${o('oPhys','Manual')}${o('oTotal','Face Punch / Total')}${o('oGap','GAP')}<label>FRS % <input type="number" step="0.01" data-k="pct" value="${document.getElementById('pctIn').value}"></label></div>
-    <div class="er">${n('manpower','Manpower Present')}${n('gry','GRY Data')}${n('additional','Additional Data')}<label><input type="checkbox" data-k="addOn" ${DATA.addOn?'checked':''}> Additional Data ko bhi Total me jodo</label></div>
-    <div class="er">Manpower khali chhodo to Face Punch ka total apne-aap lega. GRY/Additional sirf Mallampahadi me lagte hain.</div>
+    ${G?'':`<div class="er">${n('manpower','Manpower Present')}${n('gry','GRY Data')}${n('additional','Additional Data')}<label><input type="checkbox" data-k="addOn" ${DATA.addOn?'checked':''}> Additional Data ko bhi Total me jodo</label></div>
+    <div class="er">Manpower khali chhodo to Face Punch ka total apne-aap lega. GRY/Additional sirf Mallampahadi me lagte hain.</div>`}
     <div class="er"><b class="nm">Contractor Name</b><b style="width:100px">Manual Day</b><b>Face Punch</b></div>`+
     DATA.rows.map((r,i)=>`<div class="er"><input class="nm" data-i="${i}" data-j="0" value="${esc(r[0])}"><input type="number" data-i="${i}" data-j="1" value="${r[1]}"><input type="number" data-i="${i}" data-j="2" value="${r[2]}"><button data-del="${i}">Delete</button></div>`).join('')+
     '<button data-add="1">+ Naya contractor</button>';
   hints();
 }
 function hints(){
-  const c=calc(DATA), v={oPhys:c.phys,oTotal:c.manpower,oGap:c.gap,pct:c.autoPct.toFixed(2)};
+  const c=calc(DATA), L=document.getElementById('layIn').value==='A'?'A_':'B_', v={[L+'oPhys']:c.phys,[L+'oTotal']:c.manpower,[L+'oGap']:c.gap,pct:c.autoPct.toFixed(2)};
   for(const k in v){ const el=document.querySelector('#ed [data-k="'+k+'"]'); if(el) el.placeholder=v[k]; }
 }
 const ed=document.getElementById('ed');
@@ -604,7 +614,7 @@ ed.addEventListener('input',e=>{
   const t=e.target, d=t.dataset;
   if(d.k==='pct') document.getElementById('pctIn').value=t.value;
   else if(d.k==='addOn') DATA.addOn=t.checked;
-  else if(d.k) DATA[d.k]= t.value===''? (d.k==='manpower'||d.k[0]==='o'?null:0) : Number(t.value);
+  else if(d.k) DATA[d.k]= t.value===''? (d.k==='manpower'||/^[AB]_o/.test(d.k)?null:0) : Number(t.value);
   else if(d.i) DATA.rows[d.i][d.j]= d.j==='0'? t.value : Number(t.value)||0;
   render(); hints();
 });
@@ -674,7 +684,8 @@ document.getElementById('layIn').addEventListener('change',e=>{
   const A=e.target.value==='A';
   document.getElementById('titleIn').value=A?'Mallampahadi & Precast Dashboard':'Gyratory & Corridor Dashboard';
   document.getElementById('siteIn').value=A?'Mallampahadi & Precast':'Gyratory';
-  render();
+  document.getElementById('pctIn').value='';
+  render(); if(!ed.hidden) drawEd();
 });
 // default date = today
 (function(){ const d=new Date(), z=n=>String(n).padStart(2,'0'); document.getElementById('dateIn').value=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); })();
